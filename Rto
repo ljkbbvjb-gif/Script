@@ -1,0 +1,126 @@
+-- إنشاء الواجهة الرسمية للسكربت
+local ScreenGui = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local Title = Instance.new("TextLabel")
+local PlayerInput = Instance.new("TextBox")
+local ActionButton = Instance.new("TextButton")
+local UICorner = Instance.new("UICorner")
+local UICorner2 = Instance.new("UICorner")
+local UICorner3 = Instance.new("UICorner")
+
+-- إعدادات الواجهة (مظهر حديث ومناسب للجوال)
+ScreenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+ScreenGui.ResetOnSpawn = false
+
+MainFrame.Name = "DeltaFollowFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+MainFrame.Position = UDim2.new(0.35, 0, 0.4, 0)
+MainFrame.Size = UDim2.new(0, 260, 0, 160)
+MainFrame.Active = true
+MainFrame.Draggable = true -- يمكنك تحريك القائمة بإصبعك على الشاشة
+UICorner.Parent = MainFrame
+
+Title.Parent = MainFrame
+Title.BackgroundTransparency = 1
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Font = Enum.Font.GothamBold
+Title.Text = "Delta Follower BY RP"
+Title.TextColor3 = Color3.fromRGB(255, 85, 85)
+Title.TextSize = 18
+
+PlayerInput.Parent = MainFrame
+PlayerInput.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
+PlayerInput.Position = UDim2.new(0.08, 0, 0.32, 0)
+PlayerInput.Size = UDim2.new(0, 220, 0, 40)
+PlayerInput.Font = Enum.Font.Gotham
+PlayerInput.PlaceholderText = "اكتب اسم اللاعب هنا..."
+PlayerInput.Text = ""
+PlayerInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+PlayerInput.TextSize = 14
+UICorner2.Parent = PlayerInput
+
+ActionButton.Parent = MainFrame
+ActionButton.BackgroundColor3 = Color3.fromRGB(0, 170, 120)
+ActionButton.Position = UDim2.new(0.08, 0, 0.65, 0)
+ActionButton.Size = UDim2.new(0, 220, 0, 40)
+ActionButton.Font = Enum.Font.GothamBold
+ActionButton.Text = "تفعيل الملاحقة والحركة"
+ActionButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ActionButton.TextSize = 16
+UICorner3.Parent = ActionButton
+
+-- المتغيرات البرمجية للتحكم
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+local targetPlayer = nil
+local isFollowing = false
+local loopConnection = nil
+local danceTick = 0
+
+-- دالة للبحث عن اللاعب بالاسم الكامل أو جزء منه
+local function findTarget(name)
+    name = string.lower(name)
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and (string.sub(string.lower(p.Name), 1, #name) == name or string.sub(string.lower(p.DisplayName), 1, #name) == name) then
+            return p
+        end
+    end
+    return nil
+end
+
+-- زر التفعيل والإيقاف
+ActionButton.MouseButton1Click:Connect(function()
+    if isFollowing then
+        -- إذا كان شغالاً، قم بإيقافه
+        isFollowing = false
+        ActionButton.Text = "تفعيل الملاحقة والحركة"
+        ActionButton.BackgroundColor3 = Color3.fromRGB(0, 170, 120)
+        if loopConnection then
+            loopConnection:Disconnect()
+            loopConnection = nil
+        end
+    else
+        -- إذا كان مطفأً، ابدأ الملاحقة
+        local targetName = PlayerInput.Text
+        targetPlayer = findTarget(targetName)
+        
+        if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            isFollowing = true
+            ActionButton.Text = "إيقاف الملاحقة"
+            ActionButton.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+            
+            -- حلقة التحكم الأساسية (تتحدث مع كل فريم في اللعبة لجعل الحركة ناعمة جداً)
+            loopConnection = RunService.Heartbeat:Connect(function()
+                if not isFollowing or not targetPlayer or not targetPlayer.Character or not targetPlayer.Character:FindFirstChild("HumanoidRootPart") or not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    return
+                end
+                
+                local myRoot = LocalPlayer.Character.HumanoidRootPart
+                local targetRoot = targetPlayer.Character.HumanoidRootPart
+                
+                -- حساب التوقيت لحركة الارتداد (الخلف والأمام)
+                danceTick = danceTick + 0.4
+                -- سينوس (Sine) يعطي حركة تذبذبية ناعمة بين الخلف والأمام
+                local danceOffset = math.sin(danceTick) * 2 -- رقم 2 هو مسافة الارتداد
+                
+                -- الموقف المستهدف: خلف اللاعب بمسافة معينة + تأثير الارتداد للأمام والخلف
+                -- (targetRoot.CFrame.LookVector * -3.5) يضعك خلفه مباشرة
+                -- (targetRoot.CFrame.LookVector * danceOffset) يحركك للأمام والخلف بناءً على التذبذب
+                local targetPosition = targetRoot.CFrame.Position + (targetRoot.CFrame.LookVector * -3.5) + (targetRoot.CFrame.LookVector * danceOffset)
+                
+                -- نقل لاعبك إلى المكان المستهدف وجعله ينظر دائماً إلى اللاعب الآخر
+                myRoot.CFrame = CFrame.new(targetPosition, targetRoot.CFrame.Position)
+            end)
+        else
+            -- إذا لم يجد اللاعب
+            ActionButton.Text = "اللاعب غير موجود!"
+            ActionButton.BackgroundColor3 = Color3.fromRGB(200, 100, 0)
+            task.wait(1.5)
+            ActionButton.Text = "تفعيل الملاحقة والحركة"
+            ActionButton.BackgroundColor3 = Color3.fromRGB(0, 170, 120)
+        end
+    end
+end)
